@@ -299,13 +299,48 @@ function view_groups(): void
     layout('Groups', '/groups', $out);
 }
 
+/** Which keys and tokens the app has and which it still needs, with a live check of the Facebook user token. */
+function token_overview(): string
+{
+    $row = fn(bool $ok, string $what, string $info, string $fix) => '<tr><td>' . ($ok ? '<span class="tag ok">have</span>' : '<span class="tag warn">missing</span>')
+        . '</td><td><b>' . $what . '</b></td><td class="muted">' . $info . '</td><td>' . ($ok ? '' : $fix) . '</td></tr>';
+    $user = setting('fb_user_token');
+    $info = 'Lists your pages. Needs: ' . str_replace(',', ', ', FB_SCOPES) . '.';
+    $ok = (bool)$user;
+    if ($user) {
+        try {
+            $d = fb_call('GET', '/debug_token', ['input_token' => $user, 'access_token' => $user])['data'] ?? [];
+            $missing = array_diff(explode(',', FB_SCOPES), $d['scopes'] ?? []);
+            $exp = (int)($d['expires_at'] ?? 0);
+            $ok = !empty($d['is_valid']) && !$missing;
+            $info = h(setting('fb_user_name')) . ', expires ' . ($exp ? h(gmdate('Y-m-d H:i', $exp)) . ' UTC' : 'never')
+                . ($missing ? '. <b>Missing permissions:</b> ' . h(implode(', ', $missing)) : '. All permissions present.')
+                . (empty($d['is_valid']) ? ' <b>Token no longer valid.</b>' : '');
+        } catch (RuntimeException $e) {
+            $ok = false;
+            $info = 'Saved but Facebook rejects it: ' . h($e->getMessage());
+        }
+    }
+    $pages = db()->query("SELECT name, can_post FROM pages WHERE token != '' ORDER BY name")->fetchAll();
+    $last = setting('ext_last_seen');
+    return '<div class="card" id="tokens"><h2>Tokens: have / missing</h2><div class="table"><table><thead><tr><th></th><th>Token</th><th>Status</th><th></th></tr></thead><tbody>'
+        . $row($ok, 'Facebook user token', $info, '<a class="btn small" href="#facebook">Paste token</a>')
+        . $row((bool)$pages, 'Facebook page tokens', $pages ? count($pages) . ': ' . h(implode(', ', array_map(fn($p) => $p['name'] . ($p['can_post'] ? '' : ' (read only)'), $pages)))
+            : 'One per page, comes with the user token (or paste a page token).', '<a class="btn small" href="#facebook">Paste token</a>')
+        . $row(conf('FB_APP_ID') !== '', 'Facebook App ID', 'Needed for Connect Facebook and to make pasted tokens last 60 days instead of 1 hour.', '<a class="btn small" href="#facebook">Add</a>')
+        . $row(conf('FB_APP_SECRET') !== '', 'Facebook App Secret', 'Goes with the App ID.', '<a class="btn small" href="#facebook">Add</a>')
+        . $row(ai_ready(), 'Claude API key', 'AI review and auto-moderation.', '<a class="btn small" href="#ai">Add</a>')
+        . $row(env('EXTENSION_TOKEN') !== '', 'Extension key', 'Lets the browser extension send groups.' . ($last ? ' Last capture ' . h(ago($last)) . '.' : ' Extension has never sent anything.'), '')
+        . '</tbody></table></div></div>';
+}
+
 function view_settings(): void
 {
     $redirect = h(fb_redirect_uri());
     $app = h(env('APP_URL'));
     $fbFromEnv = env('FB_APP_ID') !== '';
     $aiFromEnv = env('ANTHROPIC_API_KEY') !== '';
-    $out = '<div class="card" id="facebook"><h2>1. Facebook (your pages)</h2>';
+    $out = token_overview() . '<div class="card" id="facebook"><h2>1. Facebook (your pages)</h2>';
     if (setting('fb_user_token')) {
         $out .= '<p><span class="tag ok">Connected</span> as <b>' . h(setting('fb_user_name')) . '</b> since ' . h(ago(setting('fb_connected_at'))) . '.</p>'
             . '<div class="actions"><a class="btn" href="/fb/connect">Reconnect</a><form method="post" action="/fb/disconnect">' . hidden_csrf() . '<button data-confirm="Disconnect Facebook and forget all page tokens?">Disconnect</button></form></div>';
