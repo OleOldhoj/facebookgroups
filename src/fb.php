@@ -60,6 +60,40 @@ function fb_handle_callback(string $code): int
     return fb_sync_pages();
 }
 
+/** Pasted token (Graph API Explorer, Business Suite...): ask Facebook who owns it, then store it as user or page token. */
+function fb_use_token(string $token): string
+{
+    $me = fb_call('GET', '/me', ['fields' => 'id,name', 'access_token' => $token]);
+    $dbg = fb_call('GET', '/debug_token', ['input_token' => $token, 'access_token' => $token])['data'] ?? [];
+    $type = $dbg['type'] ?? 'USER';
+    $exp = (int)($dbg['expires_at'] ?? 0);
+    if ($type === 'USER' && fb_ready()) {          // short-lived explorer tokens die in ~1 h; swap for a 60-day one
+        try {
+            $token = fb_call('GET', '/oauth/access_token', ['grant_type' => 'fb_exchange_token', 'client_id' => conf('FB_APP_ID'),
+                'client_secret' => conf('FB_APP_SECRET'), 'fb_exchange_token' => $token])['access_token'];
+            $exp = time() + 60 * 86400;
+        } catch (RuntimeException) {}
+    }
+    $who = ($type === 'PAGE' ? 'Page ' : 'User ') . ($me['name'] ?? '?') . ' (id ' . ($me['id'] ?? '?') . ')'
+        . (isset($dbg['application']) ? ', app ' . $dbg['application'] : '')
+        . ', expires ' . ($exp ? gmdate('Y-m-d H:i', $exp) . ' UTC' : 'never')
+        . (!empty($dbg['scopes']) ? ', scopes: ' . implode(', ', $dbg['scopes']) : '');
+    if ($type === 'PAGE') {
+        $p = fb_call('GET', '/me', ['fields' => 'id,name,category,link,tasks,fan_count,picture{url}', 'access_token' => $token]);
+        db()->prepare('INSERT INTO pages(id, name, category, link, picture, can_post, tasks, token, fan_count, updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, category=excluded.category,
+            link=excluded.link, picture=excluded.picture, can_post=excluded.can_post, token=excluded.token,
+            fan_count=excluded.fan_count, updated_at=excluded.updated_at')
+            ->execute([$p['id'], $p['name'], $p['category'] ?? '', $p['link'] ?? "https://www.facebook.com/{$p['id']}",
+                $p['picture']['data']['url'] ?? '', 1, 'CREATE_CONTENT', $token, $p['fan_count'] ?? null, now()]);
+        return "$who. Saved as a page token.";
+    }
+    set_setting('fb_user_token', $token);
+    set_setting('fb_user_name', $me['name'] ?? '');
+    set_setting('fb_connected_at', now());
+    return "$who. Saved as your user token, " . fb_sync_pages() . ' pages found.';
+}
+
 /** Page tokens fetched with a long-lived user token do not expire. */
 function fb_sync_pages(): int
 {

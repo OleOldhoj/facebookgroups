@@ -272,6 +272,10 @@ try {
             $new = fb_sync_page_posts();
             flash("Facebook connected: $n pages found, $new posts loaded.");
             redirect('/pages');
+        case 'POST /fb/token':
+            try { flash(fb_use_token(trim((string)($_POST['token'] ?? '')))); }
+            catch (RuntimeException $e) { flash('Token rejected. ' . $e->getMessage()); }
+            redirect('/settings#facebook');
         case 'POST /fb/disconnect':
             foreach (['fb_user_token', 'fb_user_name', 'fb_connected_at'] as $k) set_setting($k, null);
             db()->exec('DELETE FROM pages');

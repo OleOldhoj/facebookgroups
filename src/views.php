@@ -312,6 +312,10 @@ function view_settings(): void
     } elseif (fb_ready()) {
         $out .= '<p><a class="btn primary" href="/fb/connect">Connect Facebook</a></p>';
     }
+    $out .= '<form method="post" action="/fb/token" class="form">' . hidden_csrf()
+        . '<label>Or paste an access token (user or page) <input name="token" type="password" autocomplete="off" required placeholder="EAA..."></label>'
+        . '<p class="muted">Get one at <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Graph API Explorer</a>. We ask Facebook who it belongs to and show it here.</p>'
+        . '<button class="primary">Check and save token</button></form>';
     $out .= '<details' . (fb_ready() ? '' : ' open') . '><summary>How to create the Facebook app (one time, 5 minutes)</summary><ol>'
         . '<li>Go to <a href="https://developers.facebook.com/apps/creation/" target="_blank" rel="noopener">developers.facebook.com/apps/creation</a> and create an app. Use case: <b>Other</b>, app type: <b>Business</b>.</li>'
         . '<li>Add the product <b>Facebook Login for Business</b> (or Facebook Login). Under its settings, add this Valid OAuth Redirect URI:<br><code>' . $redirect . '</code></li>'
