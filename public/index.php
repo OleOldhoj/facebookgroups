@@ -116,7 +116,10 @@ if ($path === '/login') {
     $email = $_POST['login'] ?? $_GET['login'] ?? null;
     $pw = $_POST['password'] ?? $_GET['password'] ?? null;
     if ($email !== null && $pw !== null) {
-        if (attempt_login((string)$email, (string)$pw)) redirect('/');
+        if (attempt_login((string)$email, (string)$pw)) {
+            $next = (string)($_GET['next'] ?? '/');
+            redirect(preg_match('#^/[\w/\-]*$#', $next) ? $next : '/');   // local paths only, no open redirect
+        }
         flash('Wrong email or password.');
         redirect('/login');
     }
