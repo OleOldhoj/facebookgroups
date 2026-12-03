@@ -321,11 +321,16 @@ function token_overview(): string
             $info = 'Saved but Facebook rejects it: ' . h($e->getMessage());
         }
     }
-    $pages = db()->query("SELECT name, can_post FROM pages WHERE token != '' ORDER BY name")->fetchAll();
+    $pages = db()->query("SELECT name, can_post, token FROM pages WHERE token != '' ORDER BY name")->fetchAll();
+    $pagesOk = (bool)$pages;
+    if ($pages) {
+        try { fb_call('GET', '/me', ['fields' => 'id', 'access_token' => $pages[0]['token']]); }   // they share one expiry, so testing one is enough
+        catch (RuntimeException) { $pagesOk = false; }
+    }
     $last = setting('ext_last_seen');
     return '<div class="card" id="tokens"><h2>Tokens: have / missing</h2><div class="table"><table><thead><tr><th></th><th>Token</th><th>Status</th><th></th></tr></thead><tbody>'
         . $row($ok, 'Facebook user token', $info, '<a class="btn small" href="#facebook">Paste token</a>')
-        . $row((bool)$pages, 'Facebook page tokens', $pages ? count($pages) . ': ' . h(implode(', ', array_map(fn($p) => $p['name'] . ($p['can_post'] ? '' : ' (read only)'), $pages)))
+        . $row($pagesOk, 'Facebook page tokens', $pages ? ($pagesOk ? '' : '<b>Expired, paste a new user token to renew.</b> ') . count($pages) . ': ' . h(implode(', ', array_map(fn($p) => $p['name'] . ($p['can_post'] ? '' : ' (read only)'), $pages)))
             : 'One per page, comes with the user token (or paste a page token).', '<a class="btn small" href="#facebook">Paste token</a>')
         . $row(conf('FB_APP_ID') !== '', 'Facebook App ID', 'Needed for Connect Facebook and to make pasted tokens last 60 days instead of 1 hour.', '<a class="btn small" href="#facebook">Add</a>')
         . $row(conf('FB_APP_SECRET') !== '', 'Facebook App Secret', 'Goes with the App ID.', '<a class="btn small" href="#facebook">Add</a>')
