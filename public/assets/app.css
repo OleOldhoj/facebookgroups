@@ -1,6 +1,6 @@
 :root {
   --bg: #f4f6fa; --card: #fff; --text: #1b2230; --muted: #6b7486; --line: #e3e7ef;
-  --blue: #1877f2; --blue-soft: #e7f0fe; --green: #1f9d55; --green-soft: #e3f6ea;
+  --blue: #0f766e; --blue-soft: #e0f2f1; --green: #1f9d55; --green-soft: #e3f6ea;
   --amber: #b7791f; --amber-soft: #fdf3e1; --red: #d64545; --red-soft: #fde8e8;
   --radius: 12px;
 }

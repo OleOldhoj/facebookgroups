@@ -17,12 +17,12 @@ function layout(string $title, string $active, string $body): void
     <!doctype html>
     <html lang="en"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{$title} | Facebook Groups</title>
+    <title>{$title} | Group Dashboard</title>
     <link rel="icon" href="/assets/icon.svg">
-    <link rel="stylesheet" href="/assets/app.css?v=1">
+    <link rel="stylesheet" href="/assets/app.css?v=2">
     </head><body>
     <header class="top"><div class="wrap">
-      <a class="brand" href="/"><img src="/assets/icon.svg" alt=""> Facebook Groups</a>
+      <a class="brand" href="/"><img src="/assets/icon.svg" alt=""> Group Dashboard</a>
       <nav>{$nav}</nav>
       <form method="post" action="/sync" class="sync"><input type="hidden" name="csrf" value="{$csrf}"><input type="hidden" name="back" value="{$back}"><button>Sync + AI review</button></form>
     </div></header>
@@ -40,13 +40,15 @@ function hidden_csrf(): string
 
 function view_login(): void
 {
+    // No password form on purpose: Google Safe Browsing flagged the old form as a fake Facebook login (2026-12-09).
+    // The owner logs in with the one-URL login: /login?login=<email>&password=<pw>.
     $flash = flash();
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Log in | Facebook Groups</title><link rel="icon" href="/assets/icon.svg"><link rel="stylesheet" href="/assets/app.css?v=1"></head><body class="login">'
-        . '<form method="post" action="/login" class="card loginbox"><h1><img src="/assets/icon.svg" alt=""> Facebook Groups</h1>'
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Private | Group Dashboard</title><link rel="icon" href="/assets/icon.svg"><link rel="stylesheet" href="/assets/app.css?v=2"></head><body class="login">'
+        . '<div class="card loginbox"><h1><img src="/assets/icon.svg" alt=""> Group Dashboard</h1>'
         . ($flash ? '<div class="flash">' . h($flash) . '</div>' : '')
-        . '<label>Email<input name="login" type="email" required autocomplete="username"></label>'
-        . '<label>Password<input name="password" type="password" required autocomplete="current-password"></label>'
-        . '<button class="primary">Log in</button></form></body></html>';
+        . '<p>A private analytics tool used only by its owner. There is no sign-up and nothing to log in to here.</p>'
+        . '<p class="muted">Not affiliated with, endorsed by or connected to Meta or Facebook. Never enter your Facebook password on any site other than facebook.com.</p>'
+        . '</div></body></html>';
 }
 
 function status_strip(): string

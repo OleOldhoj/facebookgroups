@@ -291,13 +291,13 @@ function stats_layout(string $title, array $data, string $body): void
     $base = stats_base();
     $groupsUrl = is_stats_host() ? 'https://facebookgroups.fullstackpartner.com/' : '/';
     $right = $data['demo']
-        ? (is_admin() ? '<a class="btn" href="' . ($base ?: '/') . '">Your groups</a>' : '<a class="btn primary" href="/login">Log in</a>')
+        ? (is_admin() ? '<a class="btn" href="' . ($base ?: '/') . '">Your groups</a>' : '')
         : '<a class="btn" href="' . h($groupsUrl) . '">Posts dashboard</a><a class="btn" href="' . $base . '/demo">Example</a>';
     $flash = flash();
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<title>' . h($title) . ' | Facebook Stats</title><meta name="description" content="Member growth, activity and top posters across all your Facebook groups.">'
-        . '<link rel="icon" href="/assets/icon.svg"><link rel="stylesheet" href="/assets/app.css?v=1"><link rel="stylesheet" href="/assets/stats.css?v=5"></head><body>'
-        . '<header class="top"><div class="wrap"><a class="brand" href="' . ($base ?: '/') . '"><img src="/assets/icon.svg" alt=""> Facebook Stats</a><nav></nav><div class="actions">' . $right . '</div></div></header><main class="wrap">';
+        . '<title>' . h($title) . ' | Group Stats</title><meta name="description" content="Member growth, activity and top posters across all your groups.">'
+        . '<link rel="icon" href="/assets/icon.svg"><link rel="stylesheet" href="/assets/app.css?v=2"><link rel="stylesheet" href="/assets/stats.css?v=5"></head><body>'
+        . '<header class="top"><div class="wrap"><a class="brand" href="' . ($base ?: '/') . '"><img src="/assets/icon.svg" alt=""> Group Stats</a><nav></nav><div class="actions">' . $right . '</div></div></header><main class="wrap">';
     if ($flash) echo '<div class="flash">' . h($flash) . '</div>';
     if ($data['demo']) echo '<div class="card note demo-note"><b>Example data.</b> This is what the dashboard looks like with 12 groups and 8 pages. '
         . (is_admin() ? 'Your own numbers are on <a href="' . ($base ?: '/') . '">Your groups</a>.' : 'The owner logs in to see their own groups.') . '</div>';

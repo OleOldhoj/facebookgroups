@@ -97,9 +97,9 @@ if (str_starts_with($path, '/api/')) {
 
 if ($path === '/privacy') {
     header('Content-Type: text/html; charset=utf-8');
-    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Privacy | Facebook Stats</title><link rel="stylesheet" href="/assets/app.css?v=1">'
+    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Privacy | Group Stats</title><link rel="stylesheet" href="/assets/app.css?v=2">'
         . '<main class="wrap"><div class="card"><h1>Privacy policy</h1>'
-        . '<p>Facebook Stats (facebookstats.fullstackpartner.com, the Facebook Groups dashboard and the Facebook Stats Chrome plugin) is used by one person, the site owner, to follow their own Facebook groups and pages.</p>'
+        . '<p>Group Stats (facebookstats.fullstackpartner.com, the Group Dashboard and the Group Stats Chrome plugin) is used by one person, the site owner, to follow their own Facebook groups and pages.</p>'
         . '<h2>What the plugin reads</h2><p>Only while you are logged in to Facebook in Chrome, and only on facebook.com: the names and addresses of the groups you are a member of and the pages you run or like, '
         . 'the member count of each group, the follower and like counts of each page, and the text and author name of group posts shown on screen. It never posts, likes, comments or sends messages, and it does not read private messages, passwords or anything outside facebook.com.</p>'
         . '<h2>Where it goes</h2><p>The plugin sends this only to facebookstats.fullstackpartner.com, a server in Germany, using a key that belongs to the owner\'s account. '
