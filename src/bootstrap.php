@@ -79,10 +79,11 @@ function migrate(PDO $pdo): void
     if (!in_array('privacy', $cols, true)) $pdo->exec('ALTER TABLE groups ADD COLUMN privacy TEXT');
 }
 
-/** Is this request for facebookstats.fullstackpartner.com? */
+/** Is this request for groupstats.fullstackpartner.com (old name facebookstats.)? */
 function is_stats_host(): bool
 {
-    return str_starts_with(strtolower($_SERVER['HTTP_HOST'] ?? ''), 'facebookstats.');
+    $h = strtolower($_SERVER['HTTP_HOST'] ?? '');
+    return str_starts_with($h, 'groupstats.') || str_starts_with($h, 'facebookstats.');
 }
 
 function setting(string $k): ?string

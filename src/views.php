@@ -361,7 +361,7 @@ function view_settings(): void
     $out .= '<details' . (fb_ready() ? '' : ' open') . '><summary>How to create the Facebook app (one time, 5 minutes)</summary><ol>'
         . '<li>Go to <a href="https://developers.facebook.com/apps/creation/" target="_blank" rel="noopener">developers.facebook.com/apps/creation</a> and create an app. Use case: <b>Other</b>, app type: <b>Business</b>.</li>'
         . '<li>Add the product <b>Facebook Login for Business</b> (or Facebook Login). Under its settings, add this Valid OAuth Redirect URI:<br><code>' . $redirect . '</code></li>'
-        . '<li>App settings, Basic: set App Domain to <code>facebookgroups.fullstackpartner.com</code> and the privacy policy URL to <code>' . $app . '/privacy</code>.</li>'
+        . '<li>App settings, Basic: set App Domain to <code>groupdash.fullstackpartner.com</code> and the privacy policy URL to <code>' . $app . '/privacy</code>.</li>'
         . '<li>Copy the App ID and App Secret into the form below and press Save, then press Connect Facebook.</li>'
         . '<li>The app can stay in development mode: as the app admin you get all your pages without App Review.</li></ol></details>';
     if ($fbFromEnv) {
@@ -410,14 +410,14 @@ function send_extension_zip(): void
     $zip->open($tmp, ZipArchive::OVERWRITE);
     foreach (scandir($dir) as $f) {
         if ($f[0] === '.' || !is_file("$dir/$f")) continue;
-        $zip->addFile("$dir/$f", "facebook-stats-plugin/$f");
+        $zip->addFile("$dir/$f", "group-stats-plugin/$f");
     }
-    $zip->addFromString('facebook-stats-plugin/config.js',
-        'self.FBG_CONFIG = ' . json_encode(['server' => 'https://facebookstats.fullstackpartner.com', // valid own cert; facebookgroups. still waits for its SAN
+    $zip->addFromString('group-stats-plugin/config.js',
+        'self.FBG_CONFIG = ' . json_encode(['server' => 'https://groupstats.fullstackpartner.com', // valid own cert; facebookgroups. still waits for its SAN
              'token' => env('EXTENSION_TOKEN')], JSON_UNESCAPED_SLASHES) . ";\n");
     $zip->close();
     header('Content-Type: application/zip');
-    header('Content-Disposition: attachment; filename="facebook-stats-plugin.zip"');
+    header('Content-Disposition: attachment; filename="group-stats-plugin.zip"');
     header('Content-Length: ' . filesize($tmp));
     readfile($tmp);
     unlink($tmp);

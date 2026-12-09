@@ -1,4 +1,4 @@
-// Runs only on facebookstats.fullstackpartner.com: tells the page the plugin is installed,
+// Runs only on groupstats.fullstackpartner.com: tells the page the plugin is installed,
 // lets the page's "Scan now" button start a scan, and takes the owner's key from the page when they are logged in
 // (so a plugin installed from the Chrome Web Store connects by itself). Nothing else.
 (() => {

@@ -99,10 +99,10 @@ if ($path === '/privacy') {
     header('Content-Type: text/html; charset=utf-8');
     echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Privacy | Group Stats</title><link rel="stylesheet" href="/assets/app.css?v=2">'
         . '<main class="wrap"><div class="card"><h1>Privacy policy</h1>'
-        . '<p>Group Stats (facebookstats.fullstackpartner.com, the Group Dashboard and the Group Stats Chrome plugin) is used by one person, the site owner, to follow their own Facebook groups and pages.</p>'
+        . '<p>Group Stats (groupstats.fullstackpartner.com, the Group Dashboard and the Group Stats Chrome plugin) is used by one person, the site owner, to follow their own Facebook groups and pages.</p>'
         . '<h2>What the plugin reads</h2><p>Only while you are logged in to Facebook in Chrome, and only on facebook.com: the names and addresses of the groups you are a member of and the pages you run or like, '
         . 'the member count of each group, the follower and like counts of each page, and the text and author name of group posts shown on screen. It never posts, likes, comments or sends messages, and it does not read private messages, passwords or anything outside facebook.com.</p>'
-        . '<h2>Where it goes</h2><p>The plugin sends this only to facebookstats.fullstackpartner.com, a server in Germany, using a key that belongs to the owner\'s account. '
+        . '<h2>Where it goes</h2><p>The plugin sends this only to groupstats.fullstackpartner.com, a server in Germany, using a key that belongs to the owner\'s account. '
         . 'It is stored there to draw the statistics and, if the owner turns it on, to have posts summarised by an AI model (Anthropic Claude). Nothing is sold, shared or used for advertising.</p>'
         . '<h2>Removing data</h2><p>Remove the plugin in chrome://extensions to stop all collection. To have stored data deleted, email ole.oldhoj@gmail.com.</p></div></main>';
     exit;
@@ -131,7 +131,7 @@ if ($path === '/logout') {
     redirect('/login');
 }
 if (is_stats_host() || $path === '/stats' || str_starts_with($path, '/stats/')) {
-    // facebookstats.fullstackpartner.com: owner sees their groups, everyone else an example dashboard.
+    // groupstats.fullstackpartner.com: owner sees their groups, everyone else an example dashboard.
     $sub = is_stats_host() ? $path : (substr($path, 6) ?: '/');
     if ($sub === '/' || $sub === '/demo') { view_stats(is_admin() && $sub !== '/demo' ? null : stats_demo()); exit; }
     if (preg_match('#^/group/([\w.\-]+)$#', $sub, $m)) {

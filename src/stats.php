@@ -1,5 +1,5 @@
 <?php
-// Group statistics: facebookstats.fullstackpartner.com (and /stats on the groups dashboard).
+// Group statistics: groupstats.fullstackpartner.com (and /stats on the groups dashboard).
 // Members come from the group header the extension reads on every visit (one snapshot per group per day);
 // posts are counted on the day the extension first saw them, because Facebook shows no machine-readable post date.
 declare(strict_types=1);
@@ -289,7 +289,7 @@ function tile(string $label, string $value, string $sub = ''): string
 function stats_layout(string $title, array $data, string $body): void
 {
     $base = stats_base();
-    $groupsUrl = is_stats_host() ? 'https://facebookgroups.fullstackpartner.com/' : '/';
+    $groupsUrl = is_stats_host() ? 'https://groupdash.fullstackpartner.com/' : '/';
     $right = $data['demo']
         ? (is_admin() ? '<a class="btn" href="' . ($base ?: '/') . '">Your groups</a>' : '')
         : '<a class="btn" href="' . h($groupsUrl) . '">Posts dashboard</a><a class="btn" href="' . $base . '/demo">Example</a>';

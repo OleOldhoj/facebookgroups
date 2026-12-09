@@ -1,7 +1,7 @@
 <?php
 // Copy to env.php (mode 640, readable by fbgroups) and fill in.
 return [
-    'APP_URL' => 'https://facebookgroups.fullstackpartner.com',
+    'APP_URL' => 'https://groupdash.fullstackpartner.com',
     'DB_PATH' => '/var/lib/fbgroups/app.sqlite',
     'ADMIN_EMAIL' => 'ole.oldhoj@gmail.com',
     'ADMIN_PASSWORD_HASH' => '',
