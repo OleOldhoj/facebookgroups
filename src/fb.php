@@ -179,3 +179,35 @@ function save_post(string $source, string $sourceId, string $sourceName, string 
     $s->execute([$source, $sourceId, $sourceName, $extId, $author, mb_substr($text, 0, 8000), $url, $postedAt, now()]);
     return $isNew ? 1 : 0;
 }
+
+/** Live check of the saved Facebook connection, stored as setting fb_status (JSON) for /api/fb/status and the lacking tab. */
+function fb_status(): array
+{
+    $s = ['checked_at' => gmdate('c'), 'connected' => false, 'user' => setting('fb_user_name'), 'type' => null,
+        'expires' => null, 'permanent' => false, 'missing_scopes' => [], 'pages' => 0, 'pages_can_post' => 0, 'error' => null];
+    $user = setting('fb_user_token');
+    if (!$user) { $s['error'] = 'no token saved'; }
+    else try {
+        $d = fb_call('GET', '/debug_token', ['input_token' => $user, 'access_token' => $user])['data'] ?? [];
+        $exp = (int)($d['expires_at'] ?? 0);
+        $s['type'] = $d['type'] ?? null;
+        $s['expires'] = $exp ? gmdate('c', $exp) : 'never';
+        $s['missing_scopes'] = array_values(array_diff(explode(',', FB_SCOPES), $d['scopes'] ?? []));
+        $s['connected'] = !empty($d['is_valid']);
+        // Page tokens from a long-lived user token or a system user never expire, so the connection is permanent then.
+        $s['permanent'] = $s['connected'] && ($exp === 0 || $exp > time() + 30 * 86400);
+        if (!$s['connected']) $s['error'] = 'token no longer valid';
+    } catch (RuntimeException $e) {
+        $s['error'] = $e->getMessage();
+    }
+    $pages = db()->query("SELECT name, can_post, token FROM pages WHERE token != ''")->fetchAll();
+    $s['pages'] = count($pages);
+    if ($pages && $s['connected']) {
+        try { fb_call('GET', '/me', ['fields' => 'id', 'access_token' => $pages[0]['token']]); }   // page tokens share one fate; one test is enough
+        catch (RuntimeException $e) { $s['connected'] = $s['permanent'] = false; $s['error'] = 'page tokens rejected: ' . $e->getMessage(); }
+    }
+    $s['pages_can_post'] = $s['connected'] ? count(array_filter($pages, fn($p) => $p['can_post'])) : 0;
+    $s['page_names'] = array_column($pages, 'name');
+    set_setting('fb_status', json_encode($s));
+    return $s;
+}

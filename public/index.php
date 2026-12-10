@@ -12,6 +12,26 @@ require __DIR__ . '/../src/views.php';
 $path = rtrim(rawurldecode(strtok($_SERVER['REQUEST_URI'] ?? '/', '?') ?: '/'), '/') ?: '/';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
+// ---- Facebook connector API for fullstackpartner.com/account/lacking (own token, no session) ----
+if (str_starts_with($path, '/api/fb/')) {
+    header('Content-Type: application/json');
+    $key = env('FB_API_TOKEN');
+    if ($key === '' || !hash_equals('Bearer ' . $key, $_SERVER['HTTP_AUTHORIZATION'] ?? '')) {
+        http_response_code(401);
+        exit(json_encode(['error' => 'bad token']));
+    }
+    if ($path === '/api/fb/status' && $method === 'GET') {
+        exit(json_encode(isset($_GET['live']) ? fb_status() : (json_decode((string)setting('fb_status'), true) ?: fb_status()), JSON_UNESCAPED_SLASHES));
+    }
+    if ($path === '/api/fb/token' && $method === 'POST') {
+        $t = trim((string)((json_decode(file_get_contents('php://input'), true) ?: [])['token'] ?? ''));
+        try { $msg = fb_use_token($t); $ok = true; } catch (RuntimeException $e) { $msg = 'Token rejected. ' . $e->getMessage(); $ok = false; }
+        exit(json_encode(['ok' => $ok, 'message' => $msg, 'status' => fb_status()], JSON_UNESCAPED_SLASHES));
+    }
+    http_response_code(404);
+    exit(json_encode(['error' => 'not found']));
+}
+
 // ---- extension API (token auth, no session) -------------------------------
 if (str_starts_with($path, '/api/')) {
     header('Content-Type: application/json');

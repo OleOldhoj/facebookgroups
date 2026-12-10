@@ -10,6 +10,8 @@ return [
     'FB_APP_ID' => '',
     'FB_APP_SECRET' => '',
     'FB_GRAPH_VERSION' => 'v24.0',
+    // Bearer token for /api/fb/status + /api/fb/token (used by fullstackpartner.com/account/lacking).
+    'FB_API_TOKEN' => '',
     // Claude API key for the AI review. Can also be set on the Settings page.
     'ANTHROPIC_API_KEY' => '',
     'AI_MODEL' => 'claude-haiku-5-5',

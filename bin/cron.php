@@ -25,7 +25,8 @@ try {
 if ((int)date('i') % 15 >= 5) exit;
 
 try {
-    if (setting('fb_user_token') && fb_ready()) {
+    // Skip the page sync while the token is dead (it only filled the log with one error per page).
+    if (setting('fb_user_token') && fb_ready() && fb_status()['connected']) {
         // The page list rarely changes; refresh it hourly.
         if ((int)date('i') < 5) fb_sync_pages();
         fb_sync_page_posts();
