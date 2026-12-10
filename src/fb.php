@@ -72,7 +72,10 @@ function fb_use_token(string $token): string
             $token = fb_call('GET', '/oauth/access_token', ['grant_type' => 'fb_exchange_token', 'client_id' => conf('FB_APP_ID'),
                 'client_secret' => conf('FB_APP_SECRET'), 'fb_exchange_token' => $token])['access_token'];
             $exp = time() + 60 * 86400;
-        } catch (RuntimeException) {}
+        } catch (RuntimeException $e) {
+            // Usually: the token was made for another app (Graph Explorer default), so it dies in ~1 h.
+            $warn = ' WARNING: could not make it long-lived (' . $e->getMessage() . '). Generate it with app ' . conf('FB_APP_ID') . ' selected.';
+        }
     }
     $who = ($type === 'PAGE' ? 'Page ' : 'User ') . ($me['name'] ?? '?') . ' (id ' . ($me['id'] ?? '?') . ')'
         . (isset($dbg['application']) ? ', app ' . $dbg['application'] : '')
@@ -91,7 +94,7 @@ function fb_use_token(string $token): string
     set_setting('fb_user_token', $token);
     set_setting('fb_user_name', $me['name'] ?? '');
     set_setting('fb_connected_at', now());
-    return "$who. Saved as your user token, " . fb_sync_pages() . ' pages found.';
+    return "$who. Saved as your user token, " . fb_sync_pages() . ' pages found.' . ($warn ?? '');
 }
 
 /** Page tokens fetched with a long-lived user token do not expire. */
