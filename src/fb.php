@@ -64,10 +64,10 @@ function fb_handle_callback(string $code): int
 function fb_use_token(string $token): string
 {
     $me = fb_call('GET', '/me', ['fields' => 'id,name', 'access_token' => $token]);
-    $dbg = fb_call('GET', '/debug_token', ['input_token' => $token, 'access_token' => $token])['data'] ?? [];
+    $dbg = fb_debug($token);
     $type = $dbg['type'] ?? 'USER';
     $exp = (int)($dbg['expires_at'] ?? 0);
-    if ($type === 'USER' && fb_ready()) {          // short-lived explorer tokens die in ~1 h; swap for a 60-day one
+    if ($type === 'USER' && $exp !== 0 && fb_ready()) {   // system user tokens (expires 0) need no swap          // short-lived explorer tokens die in ~1 h; swap for a 60-day one
         try {
             $token = fb_call('GET', '/oauth/access_token', ['grant_type' => 'fb_exchange_token', 'client_id' => conf('FB_APP_ID'),
                 'client_secret' => conf('FB_APP_SECRET'), 'fb_exchange_token' => $token])['access_token'];
@@ -94,7 +94,11 @@ function fb_use_token(string $token): string
     set_setting('fb_user_token', $token);
     set_setting('fb_user_name', $me['name'] ?? '');
     set_setting('fb_connected_at', now());
-    return "$who. Saved as your user token, " . fb_sync_pages() . ' pages found.' . ($warn ?? '');
+    $n = fb_sync_pages();
+    $pt = db()->query("SELECT token FROM pages WHERE token != '' LIMIT 1")->fetchColumn();
+    if ($pt && (int)(fb_debug($pt)['expires_at'] ?? 0) !== 0)
+        $warn = ($warn ?? '') . ' WARNING: the Page tokens still expire, so posting will stop then. Use a system user token with expiration Never.';
+    return "$who. Saved as your user token, $n pages found." . ($warn ?? '');
 }
 
 /** Page tokens fetched with a long-lived user token do not expire. */
@@ -180,31 +184,54 @@ function save_post(string $source, string $sourceId, string $sourceName, string 
     return $isNew ? 1 : 0;
 }
 
-/** Live check of the saved Facebook connection, stored as setting fb_status (JSON) for /api/fb/status and the lacking tab. */
+/** debug_token with the app token, so it still answers for a dead token. */
+function fb_debug(string $token): array
+{
+    $app = fb_ready() ? conf('FB_APP_ID') . '|' . conf('FB_APP_SECRET') : $token;
+    return fb_call('GET', '/debug_token', ['input_token' => $token, 'access_token' => $app])['data'] ?? [];
+}
+
+const FB_WARN_DAYS = 14;
+
+/** Live check of the saved Facebook connection, stored as setting fb_status (JSON) for /api/fb/status and the lacking tab.
+ *  Posting uses the Page tokens, so they decide: permanent = every Page token has expires_at 0 (never). That is true for
+ *  Page tokens fetched with a system user token or a long-lived user token; from a short-lived token they die with it. */
 function fb_status(): array
 {
     $s = ['checked_at' => gmdate('c'), 'connected' => false, 'user' => setting('fb_user_name'), 'type' => null,
-        'expires' => null, 'permanent' => false, 'missing_scopes' => [], 'pages' => 0, 'pages_can_post' => 0, 'error' => null];
+        'expires' => null, 'permanent' => false, 'missing_scopes' => [], 'pages' => 0, 'pages_can_post' => 0, 'error' => null,
+        'expires_in_days' => null, 'warning' => null];
     $user = setting('fb_user_token');
+    $ends = [];   // unix time => what ends then
     if (!$user) { $s['error'] = 'no token saved'; }
     else try {
-        $d = fb_call('GET', '/debug_token', ['input_token' => $user, 'access_token' => $user])['data'] ?? [];
-        $exp = (int)($d['expires_at'] ?? 0);
+        $d = fb_debug($user);
         $s['type'] = $d['type'] ?? null;
-        $s['expires'] = $exp ? gmdate('c', $exp) : 'never';
+        $s['user_expires'] = ($d['expires_at'] ?? 0) ? gmdate('c', (int)$d['expires_at']) : 'never';
         $s['missing_scopes'] = array_values(array_diff(explode(',', FB_SCOPES), $d['scopes'] ?? []));
-        $s['connected'] = !empty($d['is_valid']);
-        // Page tokens from a long-lived user token or a system user never expire, so the connection is permanent then.
-        $s['permanent'] = $s['connected'] && ($exp === 0 || $exp > time() + 30 * 86400);
-        if (!$s['connected']) $s['error'] = 'token no longer valid';
+        if (empty($d['is_valid'])) $s['user_error'] = $d['error']['message'] ?? 'user token no longer valid';
     } catch (RuntimeException $e) {
-        $s['error'] = $e->getMessage();
+        $s['user_error'] = $e->getMessage();
     }
     $pages = db()->query("SELECT name, can_post, token FROM pages WHERE token != ''")->fetchAll();
     $s['pages'] = count($pages);
-    if ($pages && $s['connected']) {
-        try { fb_call('GET', '/me', ['fields' => 'id', 'access_token' => $pages[0]['token']]); }   // page tokens share one fate; one test is enough
-        catch (RuntimeException $e) { $s['connected'] = $s['permanent'] = false; $s['error'] = 'page tokens rejected: ' . $e->getMessage(); }
+    if ($pages) {
+        try {   // Page tokens share one fate (same user/system user, same moment); one check is enough
+            $p = fb_debug($pages[0]['token']);
+            $s['connected'] = !empty($p['is_valid']);
+            $exp = (int)($p['expires_at'] ?? 0);
+            $s['expires'] = $exp ? gmdate('c', $exp) : 'never';
+            $s['permanent'] = $s['connected'] && $exp === 0;
+            if ($exp) $ends[$exp] = 'the Page tokens expire';
+            if ($da = (int)($p['data_access_expires_at'] ?? 0)) { $s['data_access_expires'] = gmdate('c', $da); $ends[$da] = 'Facebook data access expires (log in to Facebook / reconnect)'; }
+            if (!$s['connected']) $s['error'] = 'page tokens rejected: ' . ($p['error']['message'] ?? 'not valid');
+        } catch (RuntimeException $e) { $s['error'] = 'page tokens rejected: ' . $e->getMessage(); }
+    } elseif (!$s['error']) $s['error'] = $s['user_error'] ?? 'no pages saved';
+    if ($s['connected'] && $ends) {
+        $t = min(array_keys($ends));
+        $s['expires_in_days'] = (int)floor(($t - time()) / 86400);
+        if ($t - time() < FB_WARN_DAYS * 86400)
+            $s['warning'] = 'Facebook stops posting in ' . max(0, $s['expires_in_days']) . ' days (' . gmdate('Y-m-d', $t) . '): ' . $ends[$t] . '. Save a never-expiring system user token.';
     }
     $s['pages_can_post'] = $s['connected'] ? count(array_filter($pages, fn($p) => $p['can_post'])) : 0;
     $s['page_names'] = array_column($pages, 'name');
