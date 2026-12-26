@@ -3,7 +3,7 @@
 # the plugin gets the owner's key from groupstats.fullstackpartner.com when they are logged in there.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VER=$(php -r 'echo json_decode(file_get_contents("extension/manifest.json"))->version;')
+VER=$(python3 -c 'import json; print(json.load(open("extension/manifest.json"))["version"])')
 OUT=${1:-dist}
 TMP=$(mktemp -d)
 cp extension/*.js extension/*.json extension/*.html extension/*.png "$TMP/"

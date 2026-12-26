@@ -1,0 +1,15 @@
+[package]
+name = "fbgroups"
+version = "1.0.0"
+edition = "2024"
+description = "Group Dashboard and Group Stats: Facebook pages, groups, moderation and statistics"
+
+[dependencies]
+smallweb = { path = "/opt/smallweb" }
+percent-encoding = "2"
+sha1 = "0.10"
+ureq = "2"
+
+[profile.release]
+opt-level = 2
+strip = true
