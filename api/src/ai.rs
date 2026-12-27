@@ -41,10 +41,9 @@ fn json_in(text: &str, open: char, close: char) -> Option<Value> {
 }
 
 pub fn review(c: &Core, post: &Value) -> R<()> {
-    let system = format!("You review Facebook posts for the owner of a social media dashboard.\nOwner's instructions:\n{}\n\nReply with ONLY a JSON object, no other text:\n\
-        {{\"priority\": 1-5 (5 = act now), \"category\": one of {}, \"summary\": \"one sentence\", \"action\": \"what the owner should do, short\", \
-        \"reply\": \"a suggested comment, or empty string if none is needed\", \"flags\": [\"short warnings, e.g. scam, off-topic, rude\"]}}\n\
-        Write summary, action and reply in the same language as the post. Never use the em dash character.", instructions(c)?, json!(CATEGORIES));
+    let system = format!("You read Facebook posts for the owner of this dashboard. What they want:\n{}\n\n\
+        Answer with JSON only: {{\"priority\": 1-5, \"category\": one of {}, \"summary\": \"\", \"action\": \"\", \"reply\": \"\", \"flags\": []}}. \
+        Use the post's language.", instructions(c)?, json!(CATEGORIES));
     let place = if post["source"] == "group" { "Facebook group" } else { "Facebook page" };
     let user = format!("{place}: {}\nAuthor: {}\n\nPost:\n{}", s(&post["source_name"]), s(&post["author"]), s(&post["text"]));
     let Some(v) = json_in(&claude(c, &system, &user, 600, 60)?, '{', '}') else { return fail("AI answer was not JSON") };
@@ -127,8 +126,8 @@ fn judge(c: &Core) -> R<i64> {
         return Ok(0);
     }
     let text: String = items.iter().enumerate().map(|(n, it)| format!("[{n}] ({} on page \"{}\" by {}): {}\n", s(&it["kind"]), s(&it["page_name"]), s(&it["author"]), s(&it["text"]).replace('\n', " "))).collect();
-    let system = format!("You moderate comments on Facebook pages for the page owner. Any language.\nRules:\n{}\n\nReply with ONLY a JSON array, one object per item: \
-        [{{\"i\": number, \"hide\": true|false, \"severity\": 0-3 (0 = fine, 3 = very abusive), \"reason\": \"max 8 words, English\"}}]", rules(c)?);
+    let system = format!("You moderate comments on the owner's Facebook Pages.\nRules:\n{}\n\n\
+        Answer with a JSON array only: [{{\"i\": number, \"hide\": true|false, \"severity\": 0-3, \"reason\": \"a few words, English\"}}]", rules(c)?);
     let Some(Value::Array(verdicts)) = json_in(&claude(c, &system, &text, 4000, 90)?, '[', ']') else { return fail("Moderation answer was not JSON") };
     let mut n = 0;
     for v in verdicts {
