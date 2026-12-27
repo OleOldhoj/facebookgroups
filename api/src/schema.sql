@@ -37,3 +37,7 @@ CREATE TABLE IF NOT EXISTS videos (
     status TEXT DEFAULT 'new', sort INTEGER DEFAULT 0, page_id TEXT, fb_id TEXT, error TEXT,
     created_at TEXT, uploaded_at TEXT
 );
+CREATE TABLE IF NOT EXISTS saver_logins (
+    session TEXT PRIMARY KEY, email TEXT, ip TEXT, created_at INTEGER, status TEXT DEFAULT 'pending', payload TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS saver_emails (email TEXT PRIMARY KEY, fb_name TEXT, pages INTEGER, first_at TEXT, last_at TEXT);

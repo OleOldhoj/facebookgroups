@@ -21,7 +21,10 @@ pub fn redirect_uri(c: &Core) -> String {
     c.env("APP_URL") + "/fb/callback"
 }
 pub fn login_url(c: &Core, state: &str) -> R<String> {
-    let fields = [("client_id", c.conf("FB_APP_ID")?), ("redirect_uri", redirect_uri(c)), ("state", state.into()), ("scope", SCOPES.into()), ("auth_type", "rerequest".into())];
+    login_url_with(c, state, SCOPES)
+}
+pub fn login_url_with(c: &Core, state: &str, scopes: &str) -> R<String> {
+    let fields = [("client_id", c.conf("FB_APP_ID")?), ("redirect_uri", redirect_uri(c)), ("state", state.into()), ("scope", scopes.into()), ("auth_type", "rerequest".into())];
     Ok(format!("https://www.facebook.com/{}/dialog/oauth?{}", version(c)?, build(&fields.each_ref().map(|(k, v)| (*k, v.as_str())))))
 }
 
@@ -69,6 +72,17 @@ pub fn callback(c: &Core, code: &str) -> R<usize> {
     let long = long_lived(c, &s(&short["access_token"]))?;
     let me = call(c, "GET", "/me", &[("fields", "id,name"), ("access_token", &long)])?;
     keep_user(c, &long, &me["name"])
+}
+
+/// For the screensaver (saver.rs): the same code exchange, but nothing is saved as the owner's.
+/// Page tokens from a long-lived user token do not expire.
+pub fn saver_tokens(c: &Core, code: &str) -> R<Value> {
+    let short = call(c, "GET", "/oauth/access_token", &[("client_id", &c.conf("FB_APP_ID")?), ("client_secret", &c.conf("FB_APP_SECRET")?), ("redirect_uri", &redirect_uri(c)), ("code", code)])?;
+    let long = long_lived(c, &s(&short["access_token"]))?;
+    let me = call(c, "GET", "/me", &[("fields", "id,name"), ("access_token", &long)])?;
+    let r = call(c, "GET", "/me/accounts", &[("fields", "id,name,access_token"), ("limit", "100"), ("access_token", &long)])?;
+    let pages: Vec<Value> = list(&r["data"]).iter().map(|p| json!({"id": s(&p["id"]), "name": s(&p["name"]), "token": s(&p["access_token"])})).collect();
+    Ok(json!({"name": s(&me["name"]), "user_token": long, "pages": pages}))
 }
 
 fn save_page(c: &Core, p: &Value, can_post: bool, tasks: Option<&str>, token: &str) -> R<()> {

@@ -3,6 +3,7 @@
 //!   fbgroups cron   every 5 minutes (/etc/cron.d/fbgroups): moderation and the next video; every 15: pages, posts, AI review
 mod ai;
 mod fb;
+mod saver;
 mod stats;
 mod videos;
 mod views;
@@ -176,6 +177,12 @@ fn handle(_: &(), req: &mut Req) -> R {
             return go("/login");
         }
         return Ok(views::login(&mut cx));
+    }
+    if path.starts_with("/screensaver/") {
+        return saver::handle(&mut cx, &path);
+    }
+    if path == "/fb/callback" && cx.req.query("state").starts_with(saver::STATE) {
+        return saver::callback(&mut cx);
     }
     if path == "/logout" {
         cx.req.sess.clear();
