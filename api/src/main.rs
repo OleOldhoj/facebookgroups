@@ -3,6 +3,7 @@
 //!   fbgroups cron   every 5 minutes (/etc/cron.d/fbgroups): moderation and the next video; every 15: pages, posts, AI review
 mod ai;
 mod fb;
+mod logs;
 mod saver;
 mod stats;
 mod videos;
@@ -159,6 +160,9 @@ fn handle(_: &(), req: &mut Req) -> R {
     if path.starts_with("/api/fb/") {
         return fb_api(&cx, &path);
     }
+    if path == "/api/log" {
+        return logs::receive(&cx);
+    }
     if path.starts_with("/api/") {
         return plugin_api(&cx, &path);
     }
@@ -240,6 +244,7 @@ fn owner(cx: &mut Cx, path: &str) -> R {
         ("GET", "/settings") => views::settings(cx),
         ("GET", "/moderation") => views::moderation(cx),
         ("GET", "/videos") => videos::view(cx),
+        ("GET", "/logs") => logs::view(cx),
         ("GET", "/extension.zip") => plugin_zip(cx),
         ("POST", "/videos/settings") => {
             let (page, gap, run) = (cx.req.post("vid_page"), php::int(cx.req.post("vid_gap")), cx.req.post("run"));

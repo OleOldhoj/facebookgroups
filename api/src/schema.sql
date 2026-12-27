@@ -41,3 +41,5 @@ CREATE TABLE IF NOT EXISTS saver_logins (
     session TEXT PRIMARY KEY, email TEXT, ip TEXT, created_at INTEGER, status TEXT DEFAULT 'pending', payload TEXT DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS saver_emails (email TEXT PRIMARY KEY, fb_name TEXT, pages INTEGER, first_at TEXT, last_at TEXT);
+CREATE TABLE IF NOT EXISTS app_log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, app TEXT NOT NULL, pc TEXT NOT NULL, version TEXT, text TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS app_log_at ON app_log(at);

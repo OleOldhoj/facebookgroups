@@ -15,6 +15,12 @@ Private dashboard: Facebook pages you manage (Graph API, with posting), new post
 - Moderation (/moderation): reads comments + visitor posts on every page, Claude classifies them in batches of 40 against the owner's rules, insults are hidden with `POST /{id}?is_hidden=true` (needs `pages_manage_engagement` + MODERATE task). Unhide by the owner sets verdict `approved` so the AI never re-hides it. Modes: auto / review / off.
 - Extension zip is built on the fly at `/extension.zip` with the server URL and token inside.
 
+## Logs of other programs
+
+`api/src/logs.rs`: any program can `POST /api/log?app=NAME&pc=<32 hex>&version=V` with plain text, one entry per line, each may start with
+`YYYY-MM-DD HH:MM:SS ` in UTC. No key (the programs are public); 128 KB per call and 3,000 lines per address per hour. Kept 30 days,
+at most 50,000 lines, table `app_log`. The owner reads them on `/logs`. Used by the Facebook Stories screensaver instead of log.txt.
+
 ## groupstats.fullstackpartner.com
 
 Same app, chosen by host (`is_stats_host()`), code in `api/src/stats.rs`, also at `/stats` on the groups dashboard.

@@ -121,3 +121,18 @@ body.login { display: grid; place-items: center; min-height: 100vh; padding: 16p
   .search, .search input { width: 100%; }
   .toolbar > form { width: 100%; } .toolbar > form button { width: 100%; }
 }
+
+#logs td:first-child, #logs td:nth-child(2) { white-space: nowrap; }
+#logs td:last-child { min-width: 260px; }
+#logs tr.bad td:last-child { color: var(--red); }
+.dt-container { padding: 10px 12px; }
+.dt-layout-row:not(.dt-layout-table) { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding: 6px 0; font-size: .9rem; }
+.dt-container label { display: inline; margin: 0; }
+.dt-container .dt-input { width: auto; margin: 0; }
+.dt-paging-button.current { background: var(--blue); color: #fff; }
+@media (max-width: 640px) {
+  #logs thead { display: none; }
+  #logs tr { display: block; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  #logs td { display: inline-block; border: 0; padding: 0 8px 0 0; font-size: .82rem; color: var(--muted); }
+  #logs td:last-child { display: block; color: var(--text); font-size: .9rem; }
+}
