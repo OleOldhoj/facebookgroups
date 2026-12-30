@@ -43,3 +43,13 @@ CREATE TABLE IF NOT EXISTS saver_logins (
 CREATE TABLE IF NOT EXISTS saver_emails (email TEXT PRIMARY KEY, fb_name TEXT, pages INTEGER, first_at TEXT, last_at TEXT);
 CREATE TABLE IF NOT EXISTS app_log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, app TEXT NOT NULL, pc TEXT NOT NULL, version TEXT, text TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS app_log_at ON app_log(at);
+-- Pages that must never be in this dashboard, by Page ID. Adding one here drops its token and cached data;
+-- the page sync and a new token then skip it. Nothing changes on Facebook.
+CREATE TABLE IF NOT EXISTS excluded_pages (id TEXT PRIMARY KEY, note TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TRIGGER IF NOT EXISTS pages_skip_excluded BEFORE INSERT ON pages
+    WHEN EXISTS (SELECT 1 FROM excluded_pages WHERE id = NEW.id) BEGIN SELECT RAISE(IGNORE); END;
+CREATE TRIGGER IF NOT EXISTS excluded_pages_drop AFTER INSERT ON excluded_pages BEGIN
+    DELETE FROM pages WHERE id = NEW.id;
+    DELETE FROM posts WHERE source = 'page' AND source_id = NEW.id;
+    DELETE FROM moderation WHERE page_id = NEW.id;
+END;
