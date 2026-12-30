@@ -85,7 +85,27 @@ pub fn saver_tokens(c: &Core, code: &str) -> R<Value> {
     Ok(json!({"name": s(&me["name"]), "user_token": long, "pages": pages}))
 }
 
-fn save_page(c: &Core, p: &Value, can_post: bool, tasks: Option<&str>, token: &str) -> R<()> {
+/// These brands never belong here. Matched without case, spaces and signs; hndvrker is håndværker in a punycode address.
+const BLOCKED: [&str; 4] = ["haandvaerker", "hndvrker", "prisberegning", "minbolig"];
+
+fn blocked(p: &Value) -> bool {
+    ["name", "username", "website"].iter().any(|k| {
+        let t = s(&p[*k]).to_lowercase().replace("a\u{30a}", "aa").replace('å', "aa").replace('æ', "ae");
+        let t: String = t.chars().filter(|c| c.is_alphanumeric()).collect();
+        BLOCKED.iter().any(|b| t.contains(b))
+    })
+}
+
+/// False = the Page is on the exclude list and nothing was stored.
+fn save_page(c: &Core, p: &Value, can_post: bool, tasks: Option<&str>, token: &str) -> R<bool> {
+    let id = s(&p["id"]);
+    if blocked(p) {
+        // schema.sql: the insert also drops what an earlier sync stored.
+        c.db.run("INSERT INTO excluded_pages(id, note) VALUES(?, ?) ON CONFLICT(id) DO NOTHING", json!([id, s(&p["name"])]))?;
+    }
+    if c.db.one("SELECT 1 FROM excluded_pages WHERE id = ?", json!([id]))?.is_some() {
+        return Ok(false);
+    }
     let link = if p["link"].is_null() { format!("https://www.facebook.com/{}", s(&p["id"])) } else { s(&p["link"]) };
     // A page token says nothing about the tasks: known ones stay.
     let more = if tasks.is_some() { "tasks=excluded.tasks," } else { "" };
@@ -94,7 +114,7 @@ fn save_page(c: &Core, p: &Value, can_post: bool, tasks: Option<&str>, token: &s
         link=excluded.link, picture=excluded.picture, can_post=excluded.can_post, {more}
         token=excluded.token, fan_count=excluded.fan_count, updated_at=excluded.updated_at"),
         json!([s(&p["id"]), s(&p["name"]), s(&p["category"]), link, s(&p["picture"]["data"]["url"]), can_post, tasks.unwrap_or("CREATE_CONTENT"), token, p["fan_count"], now()]))?;
-    Ok(())
+    Ok(true)
 }
 
 /// A pasted token: ask Facebook whose it is, then keep it as user or page token.
@@ -118,8 +138,10 @@ pub fn use_token(c: &Core, token: &str) -> R<String> {
         if ends == 0 { "never".into() } else { date("Y-m-d H:i", ends) + " UTC" },
         if scopes.is_empty() { String::new() } else { format!(", scopes: {}", scopes.join(", ")) });
     if kind == "PAGE" {
-        let p = call(c, "GET", "/me", &[("fields", "id,name,category,link,tasks,fan_count,picture{url}"), ("access_token", &token)])?;
-        save_page(c, &p, true, None, &token)?;
+        let p = call(c, "GET", "/me", &[("fields", "id,name,username,website,category,link,tasks,fan_count,picture{url}"), ("access_token", &token)])?;
+        if !save_page(c, &p, true, None, &token)? {
+            return fail("This Page is on the exclude list. Nothing was saved.");
+        }
         return Ok(format!("{who}. Saved as a page token."));
     }
     let n = keep_user(c, &token, &me["name"])?;
@@ -137,12 +159,13 @@ pub fn sync_pages(c: &Core) -> R<usize> {
         return Ok(0);
     }
     let mut seen: Vec<Value> = vec![];
-    let mut r = call(c, "GET", "/me/accounts", &[("fields", "id,name,category,link,tasks,access_token,fan_count,picture{url}"), ("limit", "100"), ("access_token", &token)])?;
+    let mut r = call(c, "GET", "/me/accounts", &[("fields", "id,name,username,website,category,link,tasks,access_token,fan_count,picture{url}"), ("limit", "100"), ("access_token", &token)])?;
     loop {
         for p in list(&r["data"]) {
             let tasks: Vec<String> = list(&p["tasks"]).iter().map(s).collect();
-            save_page(c, p, tasks.iter().any(|t| t == "CREATE_CONTENT"), Some(&tasks.join(",")), &s(&p["access_token"]))?;
-            seen.push(s(&p["id"]).into());
+            if save_page(c, p, tasks.iter().any(|t| t == "CREATE_CONTENT"), Some(&tasks.join(",")), &s(&p["access_token"]))? {
+                seen.push(s(&p["id"]).into());
+            }
         }
         let next = s(&r["paging"]["next"]);
         let Some(next) = next.strip_prefix(&graph(c)?) else { break };
@@ -278,4 +301,28 @@ pub fn status(c: &Core) -> R<Value> {
 }
 fn or(v: &Value, other: &str) -> Value {
     if v.is_null() { other.into() } else { v.clone() }
+}
+
+#[cfg(test)]
+#[test]
+fn excluded_brands() {
+    let db = Db::open(":memory:").unwrap();
+    db.0.execute_batch(include_str!("schema.sql")).unwrap();
+    let c = Core { db, folder: String::new(), env: Config::load("/dev/null") };
+    let save = |id: &str, p: Value| {
+        let mut p = p;
+        p["id"] = id.into();
+        save_page(&c, &p, true, None, "tok").unwrap()
+    };
+    let bad = [json!({"name": "Håndværker.dk"}), json!({"name": "HAANDVAERKER"}), json!({"name": "Ha\u{30a}ndværker tips"}), json!({"name": "x", "username": "haandvaerkerdk"}),
+        json!({"name": "x", "website": "https://www.xn--hndvrker-9zan.dk/"}), json!({"name": "Prisberegning"}), json!({"name": "Min Bolig"}), json!({"name": "x", "website": "https://MinBolig.dk"})];
+    for (n, p) in bad.iter().enumerate() {
+        assert!(!save(&format!("b{n}"), p.clone()), "{p}");
+    }
+    assert!(save("ok", json!({"name": "Mylifeos.dk", "website": "https://mylifeos.dk/"})) && save("later", json!({"name": "Fine"})));
+    // Renamed to a blocked brand: the stored row goes. Renamed back: it stays blocked.
+    assert!(!save("later", json!({"name": "minbolig"})) && !save("later", json!({"name": "Fine"})));
+    let ids = |q: &str| c.db.all(q, json!([])).unwrap().iter().map(|r| s(&r["id"])).collect::<Vec<_>>();
+    assert_eq!(ids("SELECT id FROM pages"), ["ok"]);
+    assert_eq!(ids("SELECT id FROM excluded_pages").len(), bad.len() + 1);
 }
